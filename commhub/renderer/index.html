@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://i.scdn.co http://127.0.0.1:* http://localhost:*; style-src 'self' 'unsafe-inline'; script-src 'self';">
+  <title>CommHub — Messenger &amp; WhatsApp</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand" title="CommHub">
+        <img src="../assets/icon.png" alt="CommHub" class="brand-logo">
+      </div>
+
+      <div id="service-tabs" class="service-tabs"></div>
+
+      <div class="sidebar-spacer"></div>
+
+      <div class="sidebar-controls">
+        <button id="btn-drawer" class="rail-btn" title="Powiadomienia i czaty">
+          <span>🔔</span>
+          <span id="total-unread-badge" class="rail-badge hidden">0</span>
+        </button>
+        <button id="btn-mark-all-read" class="rail-btn" title="Oznacz wszystkie powiadomienia jako przeczytane (resetuje wiszące liczniki)">
+          <span>✓</span>
+        </button>
+        <button id="btn-back" class="rail-btn" title="Wstecz w aktywnym komunikatorze">
+          <span>⬅️</span>
+        </button>
+        <button id="btn-reload" class="rail-btn" title="Przeładuj aktywny komunikator (Shift+Klik = strona główna)">
+          <span>🔄</span>
+        </button>
+        <button id="btn-keyboard" class="rail-btn touch-only" title="Otwórz klawiaturę ekranową Steam (X)">
+          <span>⌨️</span>
+        </button>
+        <button id="btn-settings" class="rail-btn" title="Ustawienia i API Stream Decka">
+          <span>⚙️</span>
+        </button>
+        <button id="btn-hide" class="rail-btn" title="Schowaj do zasobnika (działa w tle)">
+          <span>➖</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="stage">
+      <div id="webview-host" class="webview-host"></div>
+
+      <!-- Lightweight Spotify Remote Stage (MPRIS2 / spotifyd + Flatpak launcher) -->
+      <section id="spotify-stage" class="spotify-stage hidden">
+        <div class="sp-header">
+          <div class="sp-title-group">
+            <span class="sp-logo">Spotify</span>
+            <span id="sp-source-badge" class="sp-badge">Uśpiony</span>
+          </div>
+          <div class="sp-header-actions">
+            <button type="button" id="sp-btn-start" class="btn btn-spotify btn-sm" data-gp-id="sp:start">▶ Uruchom Spotify w tle</button>
+            <button type="button" id="sp-btn-stop" class="btn btn-ghost btn-sm hidden" data-gp-id="sp:stop">⏹ Wyłącz Spotify</button>
+            <button type="button" id="sp-btn-open-flatpak" class="btn btn-spotify btn-sm" data-gp-id="sp:open-flatpak">🎮 Pokaż okno Spotify (z padem)</button>
+            <button type="button" id="sp-btn-refresh" class="btn btn-ghost btn-sm" data-gp-id="sp:refresh">🔄 Odśwież</button>
+            <button type="button" id="sp-btn-log" class="btn btn-ghost btn-sm" data-gp-id="sp:log">📋 Log pada</button>
+          </div>
+        </div>
+
+        <div id="sp-error-box" class="sp-error hidden"></div>
+
+        <div class="sp-card sp-now-playing">
+          <div class="sp-cover-wrap">
+            <img id="sp-cover" class="sp-cover hidden" alt="Okładka">
+            <div id="sp-cover-placeholder" class="sp-cover-placeholder">🎵</div>
+          </div>
+          <div class="sp-meta">
+            <div id="sp-track" class="sp-track">Nic nie jest odtwarzane</div>
+            <div id="sp-artist" class="sp-artist">Uruchom Spotify (ikona PC w telefonie) lub otwórz okno z padem</div>
+            <div id="sp-device" class="sp-device hidden"></div>
+            <div class="sp-progress-row">
+              <span id="sp-time-pos" class="sp-time">0:00</span>
+              <div class="sp-progress-bar"><div id="sp-progress-fill" class="sp-progress-fill"></div></div>
+              <span id="sp-time-dur" class="sp-time">0:00</span>
+            </div>
+            <div class="sp-transport">
+              <button type="button" id="sp-btn-shuffle" class="sp-ctrl-btn" title="Losowo" data-gp-id="sp:shuffle">🔀</button>
+              <button type="button" id="sp-btn-prev" class="sp-ctrl-btn" title="Poprzedni" data-gp-id="sp:prev">⏮</button>
+              <button type="button" id="sp-btn-play" class="sp-ctrl-btn sp-play-main" title="Odtwórz / Pauza" data-gp-id="sp:play">▶</button>
+              <button type="button" id="sp-btn-next" class="sp-ctrl-btn" title="Następny" data-gp-id="sp:next">⏭</button>
+              <button type="button" id="sp-btn-repeat" class="sp-ctrl-btn" title="Powtarzanie" data-gp-id="sp:repeat">🔁</button>
+              <div class="sp-vol-group">
+                <button type="button" id="sp-btn-vol-down" class="sp-ctrl-btn" data-gp-id="sp:vol-down">🔉</button>
+                <span id="sp-vol-label" class="sp-vol-label">100%</span>
+                <button type="button" id="sp-btn-vol-up" class="sp-ctrl-btn" data-gp-id="sp:vol-up">🔊</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sp-card">
+          <p class="sp-hint">
+            Tryb lekkiego pilota (zero kart przeglądarki): domyślnym odbiornikiem jest oficjalny <strong>Spotify Flatpak</strong> (<strong>ikona PC</strong> w aplikacji Spotify na Androidzie — działają piosenki i podcasty). W otwartym oknie działa pad: <strong>D-Pad</strong> nawigacja, <strong>A</strong> wybierz, <strong>Y</strong> Play/Pauza, <strong>LB/RB</strong> utwór, <strong>X</strong> szukaj, <strong>B</strong> wstecz, <strong>Select</strong> pasek podpowiedzi.
+          </p>
+        </div>
+
+        <div id="sp-gamepad-log-card" class="sp-card hidden">
+          <div id="sp-gamepad-log-status" style="font-size:12px;font-weight:600;"></div>
+          <pre id="sp-gamepad-log-box" style="max-height:180px;overflow:auto;font-size:11px;white-space:pre-wrap;margin:6px 0 0;opacity:0.9;"></pre>
+        </div>
+      </section>
+
+      <div id="empty-state" class="empty-state hidden">
+        <h2>Brak aktywnych komunikatorów</h2>
+        <p>Włącz Messenger lub WhatsApp w ustawieniach, aby rozpocząć.</p>
+        <button id="btn-empty-settings" class="btn btn-primary">Otwórz Ustawienia</button>
+      </div>
+
+      <!-- Slide-over Notifications & Chats Drawer -->
+      <section id="drawer" class="drawer hidden">
+        <div class="drawer-header">
+          <div>
+            <h3>Powiadomienia i Czaty</h3>
+            <small id="drawer-subtitle">Kliknij wpis, aby przejść bezpośrednio do rozmowy</small>
+          </div>
+          <div class="drawer-header-actions">
+            <button id="btn-drawer-mark-read" class="btn btn-ghost btn-sm" title="Oznacz wszystkie powiadomienia jako przeczytane (kasuje wiszące liczniki)">✓ Przeczytane</button>
+            <button id="btn-clear-notifs" class="btn btn-ghost btn-sm" title="Wyczyść historię powiadomień">Wyczyść</button>
+            <button id="btn-close-drawer" class="btn btn-ghost btn-sm">✕</button>
+          </div>
+        </div>
+
+        <div class="drawer-tabs">
+          <button class="dtab active" data-tab="notifications">Powiadomienia</button>
+          <button class="dtab" data-tab="chats">Lista czatów</button>
+          <button class="dtab" data-tab="media">Media</button>
+        </div>
+
+        <div id="drawer-notifications" class="drawer-list"></div>
+        <div id="drawer-chats" class="drawer-list hidden"></div>
+        <div id="drawer-media" class="drawer-list hidden"></div>
+      </section>
+
+      <div id="gamepad-bar" class="gamepad-bar hidden">
+        <span><kbd>D-Pad/Lewy</kbd> Nawigacja</span>
+        <span><kbd>A</kbd> Wybierz</span>
+        <span><kbd>Prawy</kbd> Kursor</span>
+        <span><kbd>RT/LT</kbd> Klik/Przewiń</span>
+        <span><kbd>LB/RB</kbd> Aplikacja</span>
+        <span><kbd>X</kbd> Klawiatura (w polu)</span>
+        <span><kbd>Y</kbd> Czaty</span>
+        <span><kbd>Start</kbd> Ustawienia</span>
+        <span><kbd>B</kbd> Wstecz</span>
+      </div>
+    </main>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>⚙️ Ustawienia CommHub &amp; Stream Deck API</h2>
+        <button id="btn-close-settings" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="setting-section">
+          <h3>Komunikatory</h3>
+          <div id="session-mode-hint" class="api-info-box" style="margin-bottom: 8px;"></div>
+          <div id="settings-services-list" class="services-config-list"></div>
+
+          <div class="add-service-form">
+            <h4>Dodaj własny komunikator WWW</h4>
+            <div class="form-row">
+              <input type="text" id="custom-svc-name" placeholder="Nazwa (np. Slack)">
+              <input type="text" id="custom-svc-url" placeholder="https://app.slack.com">
+              <input type="color" id="custom-svc-color" value="#89b4fa" title="Kolor akcentu">
+              <button id="btn-add-custom" class="btn btn-primary">Dodaj</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-section">
+          <h3>Powiadomienia i Działanie w tle</h3>
+          <label class="toggle-row">
+            <input type="checkbox" id="opt-dnd">
+            <span>Tryb „Nie przeszkadzać” (wstrzymaj powiadomienia systemowe)</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="opt-suppress-focused">
+            <span>Wycisz powiadomienia systemowe, gdy aktywny czat jest już na ekranie</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="opt-close-tray">
+            <span>Zamykanie okna (X) chowa do zasobnika zamiast zamykać program</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="opt-start-hidden">
+            <span>Uruchamiaj zminimalizowany w tle</span>
+          </label>
+          <div class="form-row" style="margin-top: 10px;">
+            <div class="field">
+              <label for="opt-notif-profile">Profil powiadomień</label>
+              <select id="opt-notif-profile">
+                <option value="all">🌐 Wszystkie komunikatory</option>
+                <option value="work">💼 Praca (wycisza Discord i Instagram)</option>
+                <option value="evening">🌙 Wieczór (wycisza MS Teams)</option>
+                <option value="gaming">🎮 Gra (wycisza MS Teams i dźwięki)</option>
+                <option value="silent">🔕 Cisza (wszystkie powiadomienia wstrzymane)</option>
+              </select>
+            </div>
+          </div>
+          <label class="toggle-row" style="margin-top: 10px;">
+            <input type="checkbox" id="opt-dnd-sched-enabled">
+            <span>Harmonogram cichych godzin (DND)</span>
+          </label>
+          <div class="form-row" style="margin-bottom: 8px;">
+            <div class="field" style="max-width: 150px;">
+              <label for="opt-dnd-sched-start">Od</label>
+              <input type="time" id="opt-dnd-sched-start" value="22:00">
+            </div>
+            <div class="field" style="max-width: 150px;">
+              <label for="opt-dnd-sched-end">Do</label>
+              <input type="time" id="opt-dnd-sched-end" value="07:00">
+            </div>
+          </div>
+          <label class="toggle-row">
+            <input type="checkbox" id="opt-sounds-enabled">
+            <span>Dźwięki powiadomień per komunikator (syntezator Web Audio)</span>
+          </label>
+          <div class="sound-grid">
+            <div class="sound-row">
+              <span>Messenger</span>
+              <select id="opt-sound-messenger">
+                <option value="chime">Dzwonek</option>
+                <option value="pop">Pop</option>
+                <option value="ping">Ping</option>
+                <option value="bell">Gong</option>
+                <option value="none">Brak</option>
+              </select>
+              <button type="button" class="btn btn-ghost btn-sm btn-sound-test" data-sound-target="opt-sound-messenger">🔊</button>
+            </div>
+            <div class="sound-row">
+              <span>WhatsApp</span>
+              <select id="opt-sound-whatsapp">
+                <option value="chime">Dzwonek</option>
+                <option value="pop">Pop</option>
+                <option value="ping">Ping</option>
+                <option value="bell">Gong</option>
+                <option value="none">Brak</option>
+              </select>
+              <button type="button" class="btn btn-ghost btn-sm btn-sound-test" data-sound-target="opt-sound-whatsapp">🔊</button>
+            </div>
+            <div class="sound-row">
+              <span>Discord</span>
+              <select id="opt-sound-discord">
+                <option value="chime">Dzwonek</option>
+                <option value="pop">Pop</option>
+                <option value="ping">Ping</option>
+                <option value="bell">Gong</option>
+                <option value="none">Brak</option>
+              </select>
+              <button type="button" class="btn btn-ghost btn-sm btn-sound-test" data-sound-target="opt-sound-discord">🔊</button>
+            </div>
+            <div class="sound-row">
+              <span>MS Teams</span>
+              <select id="opt-sound-teams">
+                <option value="chime">Dzwonek</option>
+                <option value="pop">Pop</option>
+                <option value="ping">Ping</option>
+                <option value="bell">Gong</option>
+                <option value="none">Brak</option>
+              </select>
+              <button type="button" class="btn btn-ghost btn-sm btn-sound-test" data-sound-target="opt-sound-teams">🔊</button>
+            </div>
+          </div>
+          <div id="muted-chats-list" class="muted-chats-wrap"></div>
+          <div class="form-row" style="margin-top: 10px;">
+            <div class="field">
+              <label for="opt-power-profile">Profil zasilania i wydajności (Steam Deck / laptop)</label>
+              <select id="opt-power-profile">
+                <option value="auto">⚡ Auto (bateria = oszczędny, ładowarka = wydajność)</option>
+                <option value="battery">🔋 Zawsze oszczędny</option>
+                <option value="performance">🚀 Zawsze pełna wydajność</option>
+              </select>
+            </div>
+          </div>
+          <div id="power-status-hint" class="api-info-box" style="margin-top: 6px;"></div>
+          <div class="form-row" style="margin-top: 10px;">
+            <div class="field">
+              <label for="opt-spellcheck-mode">🔤 Sprawdzanie pisowni (w aplikacjach i menu PPM)</label>
+              <select id="opt-spellcheck-mode">
+                <option value="pl-en">🇵🇱 Polski + 🇬🇧 Angielski</option>
+                <option value="pl">🇵🇱 Tylko Polski</option>
+                <option value="off">✖ Wyłączone</option>
+              </select>
+            </div>
+            <div style="display:flex;align-items:flex-end;">
+              <button type="button" id="btn-clear-spellcheck-words" class="btn btn-ghost btn-sm hidden">Wyczyść słownik</button>
+            </div>
+          </div>
+          <div id="spellcheck-status-hint" class="api-info-box" style="margin-top: 6px;"></div>
+          <div class="form-row" style="margin-top: 10px;">
+            <div class="field">
+              <label for="opt-spotify-mode">🎵 Tryb zakładki Spotify w CommHub</label>
+              <select id="opt-spotify-mode">
+                <option value="web">🌐 Spotify Web (open.spotify.com + obsługa pada)</option>
+                <option value="remote">🎛️ Tylko lekki pilot (Soloist / MPRIS2 + przycisk Flatpak)</option>
+              </select>
+            </div>
+          </div>
+          <div id="spotify-mode-hint" class="api-info-box" style="margin-top: 6px;"></div>
+        </div>
+
+        <div class="setting-section">
+          <h3>🎵 Lekki odbiornik Spotify Soloist (oficjalny, opcjonalny)</h3>
+          <div id="soloist-status-box" class="api-info-box" style="margin-bottom: 8px;">Sprawdzanie statusu Soloist...</div>
+          <div class="api-info-box" style="margin-bottom: 8px;">
+            <strong>Jak to włączyć w 2 minuty (bez znajomości terminala):</strong><br>
+            1. Kliknij <strong>„Pobierz oficjalnie ze Spotify”</strong> (plik pobierze się prosto z serwerów Spotify — nie wysyłamy go na GitHub).<br>
+            2. Kliknij <strong>„Otwórz Spotify Developers”</strong>, zaloguj się na swoje konto Spotify Premium, wygeneruj własny <strong>Soloist API Key</strong> i skopiuj go.<br>
+            3. Wklej klucz poniżej, wpisz nazwę urządzenia (np. <code>Steam Deck</code>) i kliknij <strong>„Zapisz klucz i uruchom Soloist”</strong>.<br>
+            <small style="opacity:0.82">🔒 Klucz jest prywatny — zapisywany wyłącznie lokalnie w Twoim systemie (nie trafia do kopii zapasowych ani do repozytorium). Jeśli pominiesz ten krok, wszystko działa na Spotify Flatpak.</small>
+          </div>
+          <div class="update-actions" style="margin-bottom: 8px;">
+            <button type="button" id="btn-soloist-download" class="btn btn-spotify btn-sm">⬇️ Pobierz oficjalnie ze Spotify</button>
+            <button type="button" id="btn-soloist-import" class="btn btn-ghost btn-sm">📂 Wskaż pobrany plik</button>
+            <button type="button" id="btn-soloist-open-dev" class="btn btn-ghost btn-sm">🌐 Otwórz Spotify Developers</button>
+          </div>
+          <div class="form-row" style="margin-bottom: 8px;">
+            <div class="field">
+              <label for="opt-soloist-api-key">Twój prywatny Soloist API Key</label>
+              <input type="password" id="opt-soloist-api-key" autocomplete="off" placeholder="Wklej klucz ze strony developer.spotify.com">
+            </div>
+            <div style="display:flex;align-items:flex-end;">
+              <button type="button" id="btn-toggle-soloist-key" class="btn btn-ghost btn-sm" title="Pokaż / ukryj klucz">👁️</button>
+            </div>
+            <div class="field" style="max-width: 190px;">
+              <label for="opt-soloist-device-name">Nazwa w Spotify Connect</label>
+              <input type="text" id="opt-soloist-device-name" placeholder="np. Steam Deck">
+            </div>
+          </div>
+          <div class="update-actions">
+            <button type="button" id="btn-soloist-save-key" class="btn btn-primary btn-sm">💾 Zapisz klucz i uruchom Soloist</button>
+            <button type="button" id="btn-soloist-start" class="btn btn-ghost btn-sm">▶ Uruchom Soloist</button>
+            <button type="button" id="btn-soloist-stop" class="btn btn-ghost btn-sm">⏹ Zatrzymaj Soloist</button>
+            <button type="button" id="btn-soloist-reset" class="btn btn-danger btn-sm">🗑️ Resetuj</button>
+          </div>
+          <div id="soloist-feedback-box" class="update-status-box hidden" style="margin-top: 8px;"></div>
+        </div>
+
+        <div class="setting-section">
+          <h3>Lokalne API dla Stream Deck Neo</h3>
+          <div class="form-row">
+            <div class="field">
+              <label for="opt-api-host">Host</label>
+              <input type="text" id="opt-api-host" value="127.0.0.1">
+            </div>
+            <div class="field" style="max-width: 130px;">
+              <label for="opt-api-port">Port</label>
+              <input type="number" id="opt-api-port" value="17321" min="1024" max="65535">
+            </div>
+            <div class="field" style="display:flex;align-items:flex-end;">
+              <button id="btn-save-settings" class="btn btn-primary">Zapisz ustawienia</button>
+            </div>
+          </div>
+          <div class="form-row" style="margin-top: 8px;">
+            <div class="field">
+              <label for="opt-api-token">Opcjonalny token API (X-CommHub-Token — zalecany dla hosta 0.0.0.0)</label>
+              <input type="password" id="opt-api-token" autocomplete="off" placeholder="Puste = brak wymagania tokenu">
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <button id="btn-gen-api-token" class="btn btn-ghost" title="Wygeneruj losowy token">🎲 Generuj</button>
+              <button id="btn-toggle-api-token" class="btn btn-ghost" title="Pokaż / ukryj token">👁️</button>
+            </div>
+          </div>
+          <div id="api-status-box" class="api-info-box"></div>
+        </div>
+
+        <div class="setting-section">
+          <h3>Skróty globalne (Fedora / Pulpit)</h3>
+          <label class="toggle-row">
+            <input type="checkbox" id="opt-hotkeys-enabled">
+            <span>Rejestruj globalne skróty klawiszowe (w trybie Pulpitu)</span>
+          </label>
+          <div class="form-row">
+            <div class="field">
+              <label for="opt-hk-toggle">Pokaż / ukryj CommHub</label>
+              <input type="text" id="opt-hk-toggle" placeholder="CommandOrControl+Alt+M">
+            </div>
+            <div class="field">
+              <label for="opt-hk-mute">Discord Wycisz / Odcisz</label>
+              <input type="text" id="opt-hk-mute" placeholder="CommandOrControl+Alt+Shift+M">
+            </div>
+          </div>
+          <div class="form-row" style="margin-top: 8px;">
+            <div class="field">
+              <label for="opt-hk-deafen">Discord Ogłusz / Wł. dźwięk</label>
+              <input type="text" id="opt-hk-deafen" placeholder="CommandOrControl+Alt+Shift+D">
+            </div>
+            <div class="field">
+              <label for="opt-hk-dnd">Przełącz DND</label>
+              <input type="text" id="opt-hk-dnd" placeholder="CommandOrControl+Alt+Shift+N">
+            </div>
+          </div>
+          <div id="hotkeys-status-box" class="api-info-box"></div>
+        </div>
+
+        <div class="setting-section">
+          <h3>Kopia zapasowa konfiguracji</h3>
+          <div class="update-actions">
+            <button id="btn-export-config" class="btn btn-ghost">📤 Eksportuj ustawienia (.json)</button>
+            <button id="btn-import-config" class="btn btn-ghost">📥 Importuj ustawienia (.json)</button>
+          </div>
+          <div class="api-info-box">Eksport zapisuje usługi (Pulpit/Gra), profile powiadomień, harmonogram DND, dźwięki, wyciszone czaty, skróty oraz ulubione kanały Discorda (domyślnie bez tokenu API).</div>
+        </div>
+
+        <div class="setting-section">
+          <h3>Aktualizacja z GitHuba i Wtyczka Decky</h3>
+          <div class="form-row">
+            <div class="field">
+              <label for="opt-update-repo">Repozytorium GitHub (owner/repo lub URL)</label>
+              <input type="text" id="opt-update-repo" value="coffynerd/CommHub" placeholder="coffynerd/CommHub">
+            </div>
+          </div>
+          <div id="sudo-password-wrap" class="form-row hidden" style="margin-top: 8px;">
+            <div class="field">
+              <label for="opt-sudo-password">Hasło administratora (sudo) — wymagane do instalacji wtyczki Decky</label>
+              <input type="password" id="opt-sudo-password" autocomplete="off" placeholder="Wpisz hasło użytkownika deck (nie jest zapisywane)">
+            </div>
+          </div>
+          <div class="update-actions">
+            <button id="btn-check-update" class="btn btn-ghost">🔍 Sprawdź aktualizacje</button>
+            <button id="btn-apply-commhub" class="btn btn-primary">⬇️ Aktualizuj CommHub</button>
+            <button id="btn-apply-decky" class="btn btn-primary">🎮 Zainstaluj / Aktualizuj Decky</button>
+            <button id="btn-apply-both" class="btn btn-ghost">🚀 Aktualizuj wszystko</button>
+          </div>
+          <div id="update-status-box" class="update-status-box">Wersja zainstalowana: <strong>v2.10.0</strong> — kliknij przycisk powyżej.</div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-quit-app" class="btn btn-danger">Zakończ całkowicie CommHub</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen & Window Share Picker Modal -->
+  <div id="share-picker-modal" class="modal-backdrop hidden">
+    <div class="modal share-modal">
+      <div class="modal-header">
+        <h2>🖥️ Wybierz okno aplikacji lub ekran do udostępnienia</h2>
+        <button id="btn-close-share-picker" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="share-detected-game-banner" class="share-game-banner hidden">
+          <div>
+            <strong id="share-game-title">🎮 Wykryta gra</strong>
+            <div class="share-game-sub">Kliknij, aby od razu udostępnić okno gry na Discordzie</div>
+          </div>
+          <button id="btn-share-detected-game" class="btn btn-primary">Udostępnij grę</button>
+        </div>
+
+        <div class="setting-section">
+          <h3>Okna aplikacji</h3>
+          <div id="share-windows-grid" class="share-grid"></div>
+        </div>
+
+        <div class="setting-section">
+          <h3>Całe ekrany</h3>
+          <div id="share-screens-grid" class="share-grid"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-share-picker" class="btn btn-ghost">Anuluj</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="virtual-cursor" class="virtual-cursor hidden" aria-hidden="true"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="gamepad-nav.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

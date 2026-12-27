@@ -1,0 +1,14 @@
+{
+  "name": "commhub",
+  "version": "2.10.0",
+  "description": "Linux multi-messenger hub (Messenger, WhatsApp & more) with always-on notifications and Stream Deck Neo API",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:hidden": "electron . --hidden"
+  },
+  "dependencies": {
+    "electron": "^34.0.0"
+  },
+  "license": "MIT"
+}

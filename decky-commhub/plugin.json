@@ -1,0 +1,11 @@
+{
+  "name": "CommHub",
+  "author": "golenfs",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["messaging", "discord", "whatsapp", "messenger", "notifications"],
+    "description": "Kombajn komunikatorów CommHub v2.8 (Messenger, WhatsApp, Discord, MS Teams, oficjalny lekki Spotify Soloist + Spotify Flatpak z obsługą pada) w menu Decky — nadawcy w grupach, wyszukiwarka czatów, dzwonienie do znajomych na Discordzie, podkreślanie błędów PL, balans dźwięku Gra ↔ Discord oraz udostępnianie ekranu w Gamescope.",
+    "image": "https://raw.githubusercontent.com/SteamDeckHomebrew/decky-plugin-template/main/assets/plugin_image.png"
+  }
+}
